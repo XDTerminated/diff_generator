@@ -1,0 +1,11 @@
+{
+  "equivalences": [
+    ["red", "crimson"],
+    ["green", "emerald"],
+    ["blue", "cobalt"],
+    ["yellow", "amber"],
+    ["hello there", "hello friend"],
+    ["have a great day", "have a wonderful day"],
+    ["bob@example.com", "bob.smith@example.com"]
+  ]
+}

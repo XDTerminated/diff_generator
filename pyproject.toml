@@ -1,0 +1,19 @@
+[project]
+name = "diff-generator"
+version = "0.1.0"
+description = "Diff two folders by matching filenames; emits per-file diffs, a CSV summary, and markdown reports, with optional equivalence normalization."
+requires-python = ">=3.13"
+dependencies = []
+
+[project.scripts]
+diff-generator = "main:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
