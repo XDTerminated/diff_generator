@@ -14,8 +14,8 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
 
-
 # --- types ---------------------------------------------------------------
+
 
 class Status(StrEnum):
     IDENTICAL = "identical"
@@ -61,6 +61,7 @@ class NormalizationContext:
     """The optional second half of a consolidated report: the diffs as they
     would render after applying the equivalence config, plus the metadata
     needed to render the preamble."""
+
     config_path: Path
     groups: list[list[str]]
     case_insensitive: bool
@@ -71,6 +72,7 @@ class NormalizationContext:
 class RunResult:
     """What run() returns instead of printing — keeps the function library-
     friendly. main() does the printing for the CLI experience."""
+
     exit_code: int
     counts: dict[str, int] = field(default_factory=dict)
     written: list[Path] = field(default_factory=list)
@@ -134,9 +136,7 @@ def _is_reparse_point(p: Path) -> bool:
     return False
 
 
-def collect_files(
-    folder: Path, recursive: bool
-) -> tuple[dict[str, Path], list[Path]]:
+def collect_files(folder: Path, recursive: bool) -> tuple[dict[str, Path], list[Path]]:
     """Walk ``folder`` and return ``(files, skipped)``.
 
     ``files`` maps ``relative-posix-path -> Path`` for every regular file.
@@ -231,9 +231,7 @@ def _walk_diff_body(diff_lines: list[str]):
 def compute_diff(rel: str, a_lines: list[str], b_lines: list[str]) -> FileDiff:
     """Build a FileDiff from already-loaded line lists. Pure — no IO."""
     diff_lines = list(
-        difflib.unified_diff(
-            a_lines, b_lines, fromfile=f"a/{rel}", tofile=f"b/{rel}"
-        )
+        difflib.unified_diff(a_lines, b_lines, fromfile=f"a/{rel}", tofile=f"b/{rel}")
     )
 
     added = removed = hunks = 0
@@ -302,9 +300,7 @@ def write_diff_file(fd: FileDiff, diffs_dir: Path) -> Path | None:
     resolved = out_path.resolve()
     diffs_root = diffs_dir.resolve()
     if not resolved.is_relative_to(diffs_root):
-        raise ValueError(
-            f"refusing to write {out_path} outside of {diffs_dir}"
-        )
+        raise ValueError(f"refusing to write {out_path} outside of {diffs_dir}")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with out_path.open("w", encoding="utf-8", newline="") as fh:
         fh.write(fd.diff_text)
@@ -313,14 +309,13 @@ def write_diff_file(fd: FileDiff, diffs_dir: Path) -> Path | None:
 
 # --- equivalence config --------------------------------------------------
 
+
 def load_equivalences(path: Path) -> tuple[list[list[str]], bool]:
     """Load the equivalence config. Returns (groups, case_insensitive)."""
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as e:
-        raise ValueError(
-            f"{path}: invalid JSON ({e.msg} at line {e.lineno})"
-        ) from e
+        raise ValueError(f"{path}: invalid JSON ({e.msg} at line {e.lineno})") from e
 
     if not isinstance(data, dict):
         raise ValueError(f"{path}: top level must be a JSON object")
@@ -347,8 +342,7 @@ def load_equivalences(path: Path) -> tuple[list[list[str]], bool]:
             # every pair of non-word chars, rewriting double-spaces and
             # silently destroying real diffs.
             raise ValueError(
-                f"{path}: equivalence group {idx} contains a whitespace-only "
-                "variant"
+                f"{path}: equivalence group {idx} contains a whitespace-only " "variant"
             )
         if len(g) < 2:
             continue
@@ -393,9 +387,7 @@ def build_canonicalizer(
         return lambda s: s
 
     variants = sorted(lookup.keys(), key=len, reverse=True)
-    pattern_src = (
-        r"(?<!\w)(?:" + "|".join(re.escape(v) for v in variants) + r")(?!\w)"
-    )
+    pattern_src = r"(?<!\w)(?:" + "|".join(re.escape(v) for v in variants) + r")(?!\w)"
     flags = re.IGNORECASE if case_insensitive else 0
     pattern = re.compile(pattern_src, flags)
 
@@ -409,9 +401,7 @@ def build_canonicalizer(
             # If the casefolded match doesn't appear in our lookup, fall back
             # to the exact match, then to leaving the text alone — so an
             # exotic Unicode edge case can never KeyError.
-            return ci_lookup.get(
-                matched.casefold(), lookup.get(matched, matched)
-            )
+            return ci_lookup.get(matched.casefold(), lookup.get(matched, matched))
 
         return lambda s: pattern.sub(_ci_sub, s)
     return lambda s: pattern.sub(lambda m: lookup[m.group(0)], s)
@@ -419,10 +409,12 @@ def build_canonicalizer(
 
 # --- pipeline ------------------------------------------------------------
 
+
 @dataclass
 class DiffSet:
     """A loaded pair of folders: keys + cached line reads. A pure container —
     no methods that touch disk."""
+
     folder_a: Path
     folder_b: Path
     keys: list[str]
@@ -430,7 +422,7 @@ class DiffSet:
     b_lines: dict[str, list[str] | None]
     skipped_symlinks: list[Path] = field(default_factory=list)
     only_in_b_excluded: int = 0  # count of files only-in-B dropped because
-                                  # --include-unmatched was off
+    # --include-unmatched was off
 
 
 def load_diff_set(
@@ -482,12 +474,14 @@ def compute_diffs(
         # If either present side is binary, mark BINARY but preserve the
         # countable side's line count so the user can see it wasn't empty.
         if (a_present and a is None) or (b_present and b is None):
-            results.append(FileDiff(
-                rel=rel,
-                status=Status.BINARY,
-                lines_a=len(a) if a is not None else 0,
-                lines_b=len(b) if b is not None else 0,
-            ))
+            results.append(
+                FileDiff(
+                    rel=rel,
+                    status=Status.BINARY,
+                    lines_a=len(a) if a is not None else 0,
+                    lines_b=len(b) if b is not None else 0,
+                )
+            )
             continue
 
         a_eff = a if a is not None else []
@@ -515,38 +509,46 @@ def persist_diffs(diffs: list[FileDiff], diffs_dir: Path) -> None:
 
 # --- rendering -----------------------------------------------------------
 
+
 def write_summary_csv(diffs: list[FileDiff], summary_path: Path) -> None:
     summary_path.parent.mkdir(parents=True, exist_ok=True)
     fieldnames = [
-        "file", "status", "lines_a", "lines_b",
-        "lines_added", "lines_removed", "hunks", "diff_path",
+        "file",
+        "status",
+        "lines_a",
+        "lines_b",
+        "lines_added",
+        "lines_removed",
+        "hunks",
+        "diff_path",
     ]
     with summary_path.open("w", encoding="utf-8", newline="") as fh:
         writer = csv.DictWriter(fh, fieldnames=fieldnames)
         writer.writeheader()
         for d in diffs:
-            writer.writerow({
-                "file": d.rel,
-                "status": d.status.value,
-                "lines_a": d.lines_a,
-                "lines_b": d.lines_b,
-                "lines_added": d.lines_added,
-                "lines_removed": d.lines_removed,
-                "hunks": d.hunks,
-                "diff_path": (
-                    link_relative(d.diff_path, summary_path.parent)
-                    if d.diff_path else ""
-                ),
-            })
+            writer.writerow(
+                {
+                    "file": d.rel,
+                    "status": d.status.value,
+                    "lines_a": d.lines_a,
+                    "lines_b": d.lines_b,
+                    "lines_added": d.lines_added,
+                    "lines_removed": d.lines_removed,
+                    "hunks": d.hunks,
+                    "diff_path": (
+                        link_relative(d.diff_path, summary_path.parent)
+                        if d.diff_path
+                        else ""
+                    ),
+                }
+            )
 
 
 def _counts_breakdown(diffs: list[FileDiff]) -> str:
     counts: dict[str, int] = {}
     for d in diffs:
         counts[d.status.value] = counts.get(d.status.value, 0) + 1
-    return (
-        ", ".join(f"{n} {s}" for s, n in sorted(counts.items())) or "(none)"
-    )
+    return ", ".join(f"{n} {s}" for s, n in sorted(counts.items())) or "(none)"
 
 
 def _fenced_diff_block(text: str) -> list[str]:
@@ -577,13 +579,9 @@ def write_report(
     out.append("| Folder | Path |\n|---|---|\n")
     out.append(f"| A | {md_table_cell(str(spec.folder_a))} |\n")
     out.append(f"| B | {md_table_cell(str(spec.folder_b))} |\n\n")
-    out.append(
-        f"**{len(diffs)} files compared** — {_counts_breakdown(diffs)}\n"
-    )
+    out.append(f"**{len(diffs)} files compared** — {_counts_breakdown(diffs)}\n")
     if normalization is not None:
-        norm_breakdown = _counts_breakdown(
-            list(normalization.diffs_by_rel.values())
-        )
+        norm_breakdown = _counts_breakdown(list(normalization.diffs_by_rel.values()))
         out.append(f"\n**After equivalence normalization:** {norm_breakdown}\n")
     out.append("\n")
 
@@ -603,15 +601,15 @@ def write_report(
         )
     for idx, d in enumerate(diffs, start=1):
         diff_cell = (
-            f"[file]({link_relative(d.diff_path, anchor)})"
-            if d.diff_path else ""
+            f"[file]({link_relative(d.diff_path, anchor)})" if d.diff_path else ""
         )
         if normalization is not None:
             norm = normalization.diffs_by_rel.get(d.rel)
             # only show a value when the status actually changed under norm
             norm_cell = (
                 norm.status.value
-                if (norm is not None and norm.status != d.status) else ""
+                if (norm is not None and norm.status != d.status)
+                else ""
             )
             out.append(
                 f"| {idx} | {md_table_cell(d.rel)} | {d.status.value} "
@@ -638,7 +636,8 @@ def write_report(
         for idx, d in enumerate(diffs, start=1):
             norm = (
                 normalization.diffs_by_rel.get(d.rel)
-                if normalization is not None else None
+                if normalization is not None
+                else None
             )
             out.extend(_render_file_section(idx, d, norm))
 
@@ -669,9 +668,7 @@ _NO_DIFF_BODY_NOTE = {
 }
 
 
-def _render_file_section(
-    idx: int, raw: FileDiff, norm: FileDiff | None
-) -> list[str]:
+def _render_file_section(idx: int, raw: FileDiff, norm: FileDiff | None) -> list[str]:
     """Render the per-file block: numbered heading, full diff (or an
     "identical / binary" note when there's nothing to show), collapsible
     changes-only, and (if normalization provided) a collapsible normalized
@@ -679,9 +676,7 @@ def _render_file_section(
     out: list[str] = []
     heading = f"### {idx}. {md_inline_code(raw.rel)}{raw.status.heading_label}"
     if norm is not None and norm.status != raw.status:
-        heading += (
-            f"  _({raw.status.value} → {norm.status.value} after normalization)_"
-        )
+        heading += f"  _({raw.status.value} → {norm.status.value} after normalization)_"
     out.append(f"{heading}\n\n")
 
     if raw.diff_text:
@@ -690,9 +685,7 @@ def _render_file_section(
 
         co = changes_only_text(raw.diff_text)
         if co:
-            out.append(
-                "<details>\n<summary>Changes only (no context)</summary>\n\n"
-            )
+            out.append("<details>\n<summary>Changes only (no context)</summary>\n\n")
             out.extend(_fenced_diff_block(co))
             out.append("\n</details>\n\n")
     else:
@@ -718,6 +711,7 @@ def _render_file_section(
 
 # --- orchestration -------------------------------------------------------
 
+
 def run(args: argparse.Namespace) -> RunResult:
     """Pipeline entry point. Returns a structured RunResult; printing is
     handled by main()/print_summary() so run() stays library-friendly."""
@@ -731,7 +725,8 @@ def run(args: argparse.Namespace) -> RunResult:
 
     try:
         ds = load_diff_set(
-            args.folder_a, args.folder_b,
+            args.folder_a,
+            args.folder_b,
             recursive=not args.flat,
             include_unmatched=args.include_unmatched,
         )
@@ -849,29 +844,52 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("folder_a", type=_path_arg, help="First (left) folder.")
     p.add_argument("folder_b", type=_path_arg, help="Second (right) folder.")
     p.add_argument(
-        "-O", "--out-dir", type=_path_arg, default=Path("out"),
+        "-O",
+        "--out-dir",
+        type=_path_arg,
+        default=Path("out"),
         help="Parent directory for all outputs (default: ./out). Individual "
-             "path flags override this for specific files.",
-    )
-    p.add_argument("-o", "--output", type=_path_arg, default=None,
-                   help="Override per-file .diff directory.")
-    p.add_argument("-s", "--summary", type=_path_arg, default=None,
-                   help="Override CSV summary path.")
-    p.add_argument("-r", "--report", type=_path_arg, default=None,
-                   help="Override markdown report path.")
-    p.add_argument(
-        "-e", "--equivalence-config", type=_path_arg, default=None,
-        help='Path to a JSON config of equivalence groups, e.g. '
-             '{"equivalences": [["red","crimson"]]}. Optional '
-             '"case_insensitive": true at top level. When set, the report '
-             "includes a normalized view for each file.",
+        "path flags override this for specific files.",
     )
     p.add_argument(
-        "--flat", action="store_true",
+        "-o",
+        "--output",
+        type=_path_arg,
+        default=None,
+        help="Override per-file .diff directory.",
+    )
+    p.add_argument(
+        "-s",
+        "--summary",
+        type=_path_arg,
+        default=None,
+        help="Override CSV summary path.",
+    )
+    p.add_argument(
+        "-r",
+        "--report",
+        type=_path_arg,
+        default=None,
+        help="Override markdown report path.",
+    )
+    p.add_argument(
+        "-e",
+        "--equivalence-config",
+        type=_path_arg,
+        default=None,
+        help="Path to a JSON config of equivalence groups, e.g. "
+        '{"equivalences": [["red","crimson"]]}. Optional '
+        '"case_insensitive": true at top level. When set, the report '
+        "includes a normalized view for each file.",
+    )
+    p.add_argument(
+        "--flat",
+        action="store_true",
         help="Only consider files at the top level of each folder.",
     )
     p.add_argument(
-        "--include-unmatched", action="store_true",
+        "--include-unmatched",
+        action="store_true",
         help="Also include files that exist only in folder_b (off by default).",
     )
     args = p.parse_args(argv)
